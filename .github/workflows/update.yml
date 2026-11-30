@@ -28,6 +28,7 @@ jobs:
           SD_INTERVAL: "600"
           FOCUS_KEY: ${{ secrets.FOCUS_KEY }}
           GCAL_ICS: ${{ secrets.GCAL_ICS }}
+          GCAL_FEED_ICS: ${{ secrets.GCAL_FEED_ICS }}
           FOCUS_CFG: ${{ secrets.FOCUS_CFG }}
           FOCUS_INBOX_SK: ${{ secrets.FOCUS_INBOX_SK }}
         run: bash loop.sh
