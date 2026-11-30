@@ -295,6 +295,20 @@ def run(root, site, prev_dir, get, log):
         log("focus calendar", e)
         data["cal"] = prev.get("cal", [])
         status["cal_ok"] = False
+    # Hidden "Focus feed" calendar: assistant lists (🗓 events, ✅ priorities) kept off the main calendar view
+    feed = (os.environ.get("GCAL_FEED_ICS") or "").strip()
+    if feed:
+        keep = ("🗓", "✅", "🎯")
+        try:
+            extra = [e for e in calendar(feed, get, log) if e.get("t", "").startswith(keep)]
+            status["feed_ok"] = True
+        except Exception as e:
+            log("focus feed calendar", e)
+            extra = [e for e in prev.get("cal", []) if e.get("t", "").startswith(keep) and e.get("feed")]
+            status["feed_ok"] = False
+        for e in extra:
+            e["feed"] = True
+        data["cal"] = sorted(data["cal"] + extra, key=lambda x: x.get("s") or x.get("d"))
     try:
         data["jobs"], data["jobs_at"] = jobs(cfg, prev, data["cal"], get, log, inbox(root, log))
     except Exception as e:
