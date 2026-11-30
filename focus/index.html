@@ -935,6 +935,26 @@ function evList(){
   });
   return { ev, items, notes };
 }
+/* Build a Google Calendar "new event" link with the date and time read from "Wed 2 Dec, 6–9 pm, in person: place, price" */
+function evCalLink(it){
+  const MON = { jan:0, feb:1, mar:2, apr:3, may:4, jun:5, jul:6, aug:7, sep:8, oct:9, nov:10, dec:11 };
+  const p2 = n => String(n).padStart(2, "0"), w = it.when || "";
+  let dates = "";
+  const dm = w.match(/(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*/i);
+  if (dm){
+    const now = new Date(), mo = MON[dm[2].toLowerCase().slice(0, 3)], day = +dm[1];
+    let yr = now.getFullYear(); if (mo < now.getMonth() - 1) yr++;
+    const ymd = "" + yr + p2(mo + 1) + p2(day);
+    const h24 = (h, m, ap) => { h = +h; ap = (ap || "").toLowerCase(); if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0; return p2(h) + p2(+(m || 0)) + "00"; };
+    const rg = w.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*[–-]\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+    const one = w.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)/i);
+    if (rg) dates = ymd + "T" + h24(rg[1], rg[2], rg[3] || rg[6]) + "/" + ymd + "T" + h24(rg[4], rg[5], rg[6]);
+    else if (one){ const st = h24(one[1], one[2], one[3]), eh = Math.min(23, +st.slice(0, 2) + 2); dates = ymd + "T" + st + "/" + ymd + "T" + p2(eh) + st.slice(2); }
+    else { const d2 = new Date(yr, mo, day + 1); dates = ymd + "/" + d2.getFullYear() + p2(d2.getMonth() + 1) + p2(d2.getDate()); }
+  }
+  const loc = (w.match(/in person:\s*([^,]+(?:,\s*[A-Z][a-z]+)?)/i) || [])[1] || (/online/i.test(w) ? "Online" : "");
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(it.name) + (dates ? "&dates=" + dates + "&ctz=America/Toronto" : "") + (loc ? "&location=" + encodeURIComponent(loc.trim()) : "") + "&details=" + encodeURIComponent(["Registered via Focus Events", it.who && "Who attends: " + it.who, it.url].filter(Boolean).join("\n"));
+}
 function viewEvents(){
   const L = evList();
   if (!L){ const g = grp("Events", "no list yet"), p = el("div", "pad"); p.appendChild(el("div", "note", "The weekly events scan runs on Monday at 4:21 am. Its list appears here after the next Focus build.")); g.appendChild(p); return [g]; }
@@ -955,10 +975,9 @@ function viewEvents(){
       if (it.why) box.appendChild(el("div", "note", "💡 " + it.why));
       const r = el("div", "row"); r.style.cssText = "gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center";
       if (it.url){ const a = el("a", "btn sm pri", (it.act.charAt(0) + it.act.slice(1).toLowerCase()) + " ↗"); a.href = it.url; a.target = "_blank"; a.rel = "noopener"; r.appendChild(a); }
-      const cal = el("a", "btn sm ghost", "+ Calendar"); cal.target = "_blank"; cal.rel = "noopener";
-      cal.href = "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(it.name) + "&details=" + encodeURIComponent([it.when, it.url].filter(Boolean).join("\n"));
-      r.appendChild(cal);
-      EV_ST.forEach(([k, lab]) => { const b = el("button", "btn sm" + (s === k ? " pri" : " ghost"), lab); b.type = "button"; b.onclick = () => { store.set(it.key, s === k ? "" : k); render(); }; r.appendChild(b); });
+      EV_ST.forEach(([k, lab]) => { const b = el("button", "btn sm" + (s === k ? " pri" : " ghost"), lab); b.type = "button";
+        b.onclick = () => { const on = s !== k; store.set(it.key, on ? k : ""); if (on && k === "reg"){ window.open(evCalLink(it), "_blank", "noopener"); toast("Registered. Save the calendar entry that just opened."); } render(); };
+        r.appendChild(b); });
       box.appendChild(r); p.appendChild(box);
     });
     g.appendChild(p); out.push(g);
